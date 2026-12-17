@@ -11,14 +11,14 @@ A financial-services portfolio analyst built as a lead orchestrator with three s
             │
             ▼
    ┌────────────────────────────┐
-   │  LEAD ORCHESTRATOR         │  claude-sonnet-4-6
+   │  LEAD ORCHESTRATOR         │  claude-sonnet-5-5
    │  plans, then writes memo   │  adaptive thinking
    └──────────────┬─────────────┘
                   │ tool use, run concurrently
         ┌─────────┼─────────┐
         ▼         ▼         ▼
    ┌────────┐ ┌────────┐ ┌────────┐
-   │ MARKET │ │ NEWS   │ │ RISK   │  claude-haiku-4-5
+   │ MARKET │ │ NEWS   │ │ RISK   │  claude-haiku-5-5
    │ DATA   │ │ DESK   │ │        │
    └────────┘ └────────┘ └────────┘
                   │
@@ -50,9 +50,9 @@ The demo engine does real calculations over the mock data, but it doesn't read t
 
 Requests set a cache marker, and the UI reports cache writes and reads across every model call in the request. Expect low numbers with the default models:
 
-- A prefix only caches above a model-specific minimum, and shorter prefixes silently don't. That minimum is 1,024 tokens for Sonnet 4.6 and 4,096 for Haiku 4.5.
-- The lead's tools and system prompt come to roughly 600 tokens, so its first turn can't cache. The prefix can only pass the minimum once briefings are in the conversation.
-- The sub-agent prompts are around 100 tokens and will never reach the Haiku 4.5 minimum, so they don't set a marker.
+- A prefix only caches above a model-specific minimum, and shorter prefixes silently don't. The minimum for each model is in the prompt caching docs.
+- The lead's tools and system prompt come to roughly 600 tokens, close to the minimum, so most of the cache benefit comes once briefings are in the conversation.
+- The sub-agent prompts are around 100 tokens and each request carries different data, so they don't set a marker.
 
 ## Evals
 
@@ -86,8 +86,10 @@ Without a key, it runs on the demo engine. To use Claude, export the variables i
 
 ## Test
 
+The tests are Python (pytest). `npm test` runs them from the `.venv` set up above.
+
 ```bash
-.venv/bin/python -m pytest
+npm test                 # same as .venv/bin/python -m pytest
 npm run lint && npm run typecheck && npm run build
 ```
 

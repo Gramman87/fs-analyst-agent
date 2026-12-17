@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "api"))
 sys.path.insert(0, HERE)
 
-from agents import client, run_lead  # noqa: E402
+from agents import FALLBACK_BETA, client, run_lead  # noqa: E402
 from cases import CASES  # noqa: E402
 from scoring import (  # noqa: E402
     JUDGE_SCHEMA,
@@ -37,7 +37,7 @@ from scoring import (  # noqa: E402
     unsupported_figures,
 )
 
-JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "claude-opus-4-7")
+JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "claude-opus-5-5")
 
 JUDGE_SYSTEM = """You are a senior sell-side research director grading an analyst memo. Score on three dimensions, 1-5 each:
 
@@ -62,14 +62,18 @@ def score_one(case: dict[str, Any]) -> dict[str, Any]:
     briefings = [t["text"] for t in result["trace"] if t["kind"] == "tool_result"]
 
     # Claude-as-judge
-    judge_resp = client().messages.create(
+    judge_resp = client().beta.messages.create(
         model=JUDGE_MODEL,
-        max_tokens=1500,
+        # Thinking always runs on Opus 5.5 and counts toward this cap, so leave room past the JSON.
+        max_tokens=8000,
         thinking={"type": "adaptive"},
         output_config={
             "effort": "high",
             "format": {"type": "json_schema", "schema": JUDGE_SCHEMA},
         },
+        # If a safety classifier declines, the API retries on a fallback model in the same call.
+        betas=[FALLBACK_BETA],
+        fallbacks="default",
         system=JUDGE_SYSTEM,
         messages=[
             {

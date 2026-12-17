@@ -84,4 +84,5 @@ def test_eval_scores_a_case_end_to_end(api):
     assert case_passed(result) is True
     assert result["unsupported_figures"] == ["999.5"]
     assert judge_requests[0]["output_config"]["format"]["type"] == "json_schema"
+    assert judge_requests[0]["fallbacks"] == "default"
     assert "NVDA headlines." in judge_requests[0]["messages"][0]["content"]
