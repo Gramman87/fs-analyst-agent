@@ -163,3 +163,32 @@ def test_lead_api_failure_propagates(api):
 
     with pytest.raises(APIStatusError):
         agents.run_lead("q", HOLDINGS)
+
+
+def test_requests_match_the_current_models(api):
+    api.lead_replies = [message("tool_use", ALL_THREE[0]), message("end_turn", text("The memo."))]
+
+    agents.run_lead("q", HOLDINGS)
+
+    lead = api.lead_requests()[0]
+    assert lead["thinking"] == {"type": "adaptive", "display": "summarized"}
+    assert lead["output_config"] == {"effort": agents.LEAD_EFFORT}
+    assert lead["fallbacks"] == "default"
+    assert "tool_choice" not in lead
+    sub = api.subagent_requests()[0]
+    assert sub["output_config"] == {"effort": agents.SUBAGENT_EFFORT}
+    assert sub["max_tokens"] > agents.SUBAGENT_THINKING_ROOM
+    assert "fallbacks" not in sub
+
+
+def test_lead_ignores_a_fallback_block_and_keeps_it_in_history(api):
+    fallback = {"type": "fallback", "from": {"model": "a"}, "to": {"model": "b"}}
+    api.lead_replies = [
+        message("tool_use", fallback, *ALL_THREE[:1]),
+        message("end_turn", text("The memo.")),
+    ]
+
+    result = agents.run_lead("q", HOLDINGS)
+
+    assert result["memo"] == "The memo."
+    assert api.lead_requests()[1]["messages"][1]["content"][0]["type"] == "fallback"

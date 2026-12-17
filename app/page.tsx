@@ -109,8 +109,8 @@ export default function Home() {
           </span>
         </h1>
         <p className="text-gray-400 max-w-2xl leading-relaxed">
-          A lead orchestrator (Claude Sonnet 4.6, adaptive thinking) dispatches to three specialist
-          sub-agents (Claude Haiku 4.5) through tool use, covering market data, news sentiment, and
+          A lead orchestrator (Claude Sonnet 5.5, adaptive thinking) dispatches to three specialist
+          sub-agents (Claude Haiku 5.5) through tool use, covering market data, news sentiment, and
           risk concentration, then synthesizes their briefings into a decision-grade memo. All
           data is fictional.
         </p>

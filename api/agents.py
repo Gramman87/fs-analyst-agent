@@ -21,8 +21,19 @@ from anthropic import Anthropic
 from metrics import portfolio_metrics
 from mocks import SUPPORTED_TICKERS, get_market_data, get_news
 
-LEAD_MODEL = os.environ.get("LEAD_MODEL", "claude-sonnet-4-6")
-SUBAGENT_MODEL = os.environ.get("SUBAGENT_MODEL", "claude-haiku-4-5")
+LEAD_MODEL = os.environ.get("LEAD_MODEL", "claude-sonnet-5-5")
+SUBAGENT_MODEL = os.environ.get("SUBAGENT_MODEL", "claude-haiku-5-5")
+
+# Effort is the main control for how much the models think. Medium suits the lead's multistep tool
+# use; the sub-agents write short factual briefs, so low keeps them fast and cheap.
+LEAD_EFFORT = "medium"
+SUBAGENT_EFFORT = "low"
+# Haiku 5.5 thinks by default and thinking counts toward max_tokens, so each sub-agent cap gets
+# this much room on top of the length of the brief it writes.
+SUBAGENT_THINKING_ROOM = 1500
+# If a safety classifier declines the lead's request, the API retries it on a fallback model
+# inside the same call. Haiku 5.5 has no server-side fallback, so the sub-agents don't send it.
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 # The Vercel function is killed at 60 seconds (vercel.json). Stopping earlier leaves time to answer.
 REQUEST_DEADLINE_S = 50.0
@@ -64,7 +75,10 @@ class Run:
         remaining = self._deadline - time.monotonic()
         if remaining <= 0:
             raise AgentStopped("request deadline reached")
-        response = client().with_options(timeout=remaining).messages.create(**params)
+        api = client().with_options(timeout=remaining)
+        # Beta features such as server-side fallback go through the beta endpoint.
+        create = api.beta.messages.create if "betas" in params else api.messages.create
+        response = create(**params)
         with self._lock:
             self._calls[role] += 1
             for field in USAGE_FIELDS:
@@ -84,7 +98,8 @@ def _ask_subagent(run: Run, system: str, user_msg: str, max_tokens: int) -> str:
     response = run.create(
         "subagent",
         model=SUBAGENT_MODEL,
-        max_tokens=max_tokens,
+        max_tokens=max_tokens + SUBAGENT_THINKING_ROOM,
+        output_config={"effort": SUBAGENT_EFFORT},
         system=system,
         messages=[{"role": "user", "content": user_msg}],
     )
@@ -298,7 +313,11 @@ def run_lead(query: str, holdings: dict[str, float], deadline_s: float = REQUEST
             "lead",
             model=LEAD_MODEL,
             max_tokens=8000,
-            thinking={"type": "adaptive"},
+            # Summarized, so the UI trace shows the lead's reasoning (the default would leave it empty).
+            thinking={"type": "adaptive", "display": "summarized"},
+            output_config={"effort": LEAD_EFFORT},
+            betas=[FALLBACK_BETA],
+            fallbacks="default",
             # Marks the newest block, so the prefix grows with each tool turn. Below the model's
             # minimum prefix size this silently does nothing, which `usage` will show.
             cache_control={"type": "ephemeral"},
